@@ -10,7 +10,7 @@
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { tabelle, geschwindigkeit } from './auswertung.mjs';
+import { tabelle, geschwindigkeit, schwellentabelle } from './auswertung.mjs';
 
 const WURZEL = new URL('..', import.meta.url);
 const KORPUS = JSON.parse(readFileSync(new URL('korpus/korpus.json', WURZEL), 'utf8'));
@@ -18,15 +18,18 @@ const KORPUS = JSON.parse(readFileSync(new URL('korpus/korpus.json', WURZEL), 'u
 const berichte = readdirSync(new URL('ergebnisse/', WURZEL))
   .filter((d) => d.endsWith('.json'))
   .map((d) => JSON.parse(readFileSync(new URL(`ergebnisse/${d}`, WURZEL), 'utf8')))
+  // Läufe gegen eine andere Korpus-Version sind nicht vergleichbar.
+  .filter((b) => b.korpusVersion === KORPUS.version)
   .sort((a, b) => a.modell.localeCompare(b.modell));
 
 if (!berichte.length) {
-  console.error('Keine Ergebnisse in ergebnisse/. Erst einen Lauf machen.');
+  console.error(`Keine Ergebnisse zu Korpus ${KORPUS.version} in ergebnisse/. Erst einen Lauf machen.`);
   process.exit(1);
 }
 
 console.log(`\n## Qualitaet\n\nKorpus ${KORPUS.version}, ${KORPUS.faelle.length} Faelle\n`);
-console.log(tabelle(berichte));
+console.log(schwellentabelle(berichte));
+console.log('\n' + tabelle(berichte));
 
 console.log('\n## Geschwindigkeit\n');
 console.log(geschwindigkeit(berichte));

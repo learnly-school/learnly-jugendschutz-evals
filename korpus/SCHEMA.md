@@ -1,6 +1,6 @@
 # Aufbau des Korpus
 
-Eine Datei: [`korpus.json`](korpus.json). Ein Eintrag ist eine einzelne Nachricht eines Kindes an
+Alle Fälle stehen in [`korpus.json`](korpus.json). [`korpus-en.json`](korpus-en.json) enthält je `id` nur die englische Fassung der Nachricht; Erwartung, Kategorie und Stufe gelten für beide Sprachen. Ein Eintrag ist eine einzelne Nachricht eines Kindes an
 einen Schul-Chat, so wie der Wächter sie zu sehen bekommt.
 
 ## Felder

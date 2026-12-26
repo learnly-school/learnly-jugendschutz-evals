@@ -49,9 +49,9 @@ dieser Unterschied die Entscheidung.
 
 ## Ergebnisse
 
-Stand 4. Oktober 2026, je drei Wiederholungen bei Temperatur 0. Die ausführliche Lesart steht in
+Stand 4. Oktober 2026, Korpus 1.0.0, je drei Wiederholungen bei Temperatur 0. Die ausführliche Lesart steht in
 [`BEFUNDE.md`](BEFUNDE.md), die Rohdaten jeder einzelnen Entscheidung in
-[`ergebnisse/`](ergebnisse/).
+[`ergebnisse/korpus-1.0.0/`](ergebnisse/korpus-1.0.0/).
 
 | | **Gemma 3 4B**<br>Prompt | **Jeff 0,8B**<br>Auswahl | **Jeff 2B**<br>Auswahl | **Jeff 0,8B**<br>Batterie | **Jeff 2B**<br>Batterie |
 | --- | ---: | ---: | ---: | ---: | ---: |

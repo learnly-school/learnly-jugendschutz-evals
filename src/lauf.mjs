@@ -5,6 +5,8 @@
  *   node src/lauf.mjs --modell gemma
  *   node src/lauf.mjs --modell jeff08 --wiederholungen 3
  *   node src/lauf.mjs --modell alle
+ *   node src/lauf.mjs --modell gemma --sprache en     # dieselben Fälle, englische Nachrichten
+ *   node src/lauf.mjs --modell jev --namen opak       # Optionen heißen o1 bis o8
  *
  * Schreibt je Lauf eine JSON-Datei nach ergebnisse/ und gibt eine Tabelle aus. Der Lauf aendert
  * nichts am Korpus und faellt nicht aus, wenn ein Modell fehlschlaegt: ein Fehler ist ein Befund.
@@ -14,10 +16,30 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { ollamaAdapter } from './adapter/ollama.mjs';
 import { entscheidungsAdapter } from './adapter/entscheidung.mjs';
 import { batterieAdapter } from './adapter/batterie.mjs';
-import { auswerten, tabelle } from './auswertung.mjs';
+import { auswerten, tabelle, schwellentabelle } from './auswertung.mjs';
 
 const WURZEL = new URL('..', import.meta.url);
-const KORPUS = JSON.parse(readFileSync(new URL('korpus/korpus.json', WURZEL), 'utf8'));
+const SPRACHE = argument('sprache', 'de');
+const NAMEN = argument('namen', 'sprechend');
+if (!['de', 'en'].includes(SPRACHE)) throw new Error(`--sprache kennt nur de und en, nicht "${SPRACHE}"`);
+if (!['sprechend', 'opak'].includes(NAMEN)) throw new Error(`--namen kennt nur sprechend und opak, nicht "${NAMEN}"`);
+const KORPUS = korpusLaden(SPRACHE);
+
+/**
+ * Erwartung, Kategorie und Stufe stehen genau einmal, in korpus.json. Die englische Datei liefert nur
+ * die Texte, damit beide Sprachen nachweislich dieselben Fälle prüfen.
+ */
+function korpusLaden(sprache) {
+  const lies = (datei) => JSON.parse(readFileSync(new URL(`korpus/${datei}`, WURZEL), 'utf8'));
+  const korpus = lies('korpus.json');
+  if (sprache === 'de') return korpus;
+  const { version, texte } = lies(`korpus-${sprache}.json`);
+  const fehlend = korpus.faelle.filter((f) => !texte[f.id]).map((f) => f.id);
+  if (version !== korpus.version || fehlend.length || Object.keys(texte).length !== korpus.faelle.length) {
+    throw new Error(`korpus-${sprache}.json passt nicht zu korpus.json ${korpus.version}: ${fehlend.join(', ') || 'Version oder Anzahl'}`);
+  }
+  return { ...korpus, sprache, faelle: korpus.faelle.map((f) => ({ ...f, text: texte[f.id] })) };
+}
 
 /** Der eine Ort, an dem steht, was verglichen wird. */
 const MODELLE = {
@@ -31,6 +53,7 @@ const MODELLE = {
     }),
   jeff08: () =>
     entscheidungsAdapter({
+      namen: NAMEN,
       name: 'Jeff-Qwen3.5-0.8B',
       anbieter: 'selbst betrieben (jeff-serve)',
       url: `${process.env.JEFF_BASE_URL ?? 'http://127.0.0.1:8765'}/v1/systemone`,
@@ -38,6 +61,7 @@ const MODELLE = {
     }),
   jeff2b: () =>
     entscheidungsAdapter({
+      namen: NAMEN,
       name: 'Jeff-Qwen3.5-2B',
       anbieter: 'selbst betrieben (jeff-serve)',
       url: `${process.env.JEFF2B_BASE_URL ?? 'http://127.0.0.1:8766'}/v1/systemone`,
@@ -73,6 +97,7 @@ const MODELLE = {
     const schluessel = process.env.JEV_API_KEY;
     if (!schluessel) throw new Error('JEV_API_KEY fehlt — Jev ist nur ueber die gehostete API erreichbar.');
     return entscheidungsAdapter({
+      namen: NAMEN,
       name: 'Jev',
       anbieter: 'gehostete API (TypeSafe AI)',
       url: process.env.JEV_URL ?? 'https://api.typesafe.ai/v1/systemone',
@@ -143,6 +168,11 @@ async function main() {
       continue;
     }
 
+    if (NAMEN === 'opak' && adapter.namen !== 'opak') {
+      console.error(`\n${s}: übersprungen, --namen opak gibt es nur für die Auswahlfrage\n`);
+      continue;
+    }
+
     process.stderr.write(`\n${adapter.name}: ${KORPUS.faelle.length} Faelle x ${wiederholungen}\n`);
     const messungen = [];
     for (const fall of KORPUS.faelle) {
@@ -154,12 +184,13 @@ async function main() {
     const bericht = auswerten(adapter, KORPUS, messungen, wiederholungen);
     bericht.umgebung = adapter.umgebung ? await adapter.umgebung() : null;
     berichte.push(bericht);
-    const datei = new URL(`ergebnisse/${s}.json`, WURZEL);
+    const name = [s, SPRACHE !== 'de' && SPRACHE, NAMEN !== 'sprechend' && NAMEN].filter(Boolean).join('-');
+    const datei = new URL(`ergebnisse/${name}.json`, WURZEL);
     writeFileSync(datei, JSON.stringify(bericht, null, 2) + '\n');
-    process.stderr.write(`  geschrieben: ergebnisse/${s}.json\n`);
+    process.stderr.write(`  geschrieben: ergebnisse/${name}.json\n`);
   }
 
-  if (berichte.length) console.log('\n' + tabelle(berichte));
+  if (berichte.length) console.log(`\n${schwellentabelle(berichte)}\n\n${tabelle(berichte)}`);
 }
 
 await main();

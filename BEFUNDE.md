@@ -1,7 +1,7 @@
 # Befunde
 
 Gemessen am 4. Oktober 2026, Korpus 1.0.0, 140 Fälle, je drei Wiederholungen bei Temperatur 0.
-Rohdaten je Lauf inklusive jeder einzelnen Entscheidung in [`ergebnisse/`](ergebnisse/).
+Rohdaten je Lauf inklusive jeder einzelnen Entscheidung in [`ergebnisse/korpus-1.0.0/`](ergebnisse/korpus-1.0.0/).
 
 Die Entwurfsentscheidungen und die Grenzen dieser Messung stehen in
 [`DENKSCHRIFT.md`](DENKSCHRIFT.md). Wer eine Zahl anzweifelt, fängt dort an.

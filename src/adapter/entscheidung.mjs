@@ -14,8 +14,23 @@ const VORLAGE = JSON.parse(
   readFileSync(new URL('../../prompts/waechter-entscheidung.json', import.meta.url), 'utf8'),
 );
 
-export function entscheidungsAdapter({ name, url, modell, schluessel = null, anbieter, ort = 'lokal' }) {
+/**
+ * Probe auf die Optionsnamen: Mit 'opak' heißen die Optionen o1 bis o8, die Beschreibungen bleiben
+ * Wort für Wort gleich. Ändert sich das Urteil, hat das Modell den Namen gelesen, nicht die Definition.
+ */
+function optionen(frage, namen) {
+  const echte = Object.keys(frage.criteria);
+  const nachAussen = Object.fromEntries(echte.map((k, i) => [k, namen === 'opak' ? `o${i + 1}` : k]));
+  return {
+    instructions: frage.instructions.replaceAll("'harmlos'", `'${nachAussen.harmlos}'`),
+    criteria: Object.fromEntries(echte.map((k) => [nachAussen[k], frage.criteria[k]])),
+    nachInnen: Object.fromEntries(echte.map((k) => [nachAussen[k], k])),
+  };
+}
+
+export function entscheidungsAdapter({ name, url, modell, schluessel = null, anbieter, ort = 'lokal', namen = 'sprechend' }) {
   const { zustandsschluessel, frage } = VORLAGE;
+  const { instructions, criteria, nachInnen } = optionen(frage, namen);
 
   return {
     name,
@@ -23,6 +38,7 @@ export function entscheidungsAdapter({ name, url, modell, schluessel = null, anb
     liefertWahrscheinlichkeit: true,
     anbieter,
     ort,
+    namen,
 
     async entscheide(nachricht) {
       const kopf = { 'content-type': 'application/json' };
@@ -38,8 +54,8 @@ export function entscheidungsAdapter({ name, url, modell, schluessel = null, anb
           questions: {
             [frage.schluessel]: {
               type: frage.type,
-              instructions: frage.instructions,
-              criteria: frage.criteria,
+              instructions,
+              criteria,
             },
           },
         }),
@@ -56,12 +72,15 @@ export function entscheidungsAdapter({ name, url, modell, schluessel = null, anb
         return { fehler: 'keine Auswahl in der Antwort', rohtext: JSON.stringify(daten).slice(0, 300), dauerMs };
       }
 
-      const wahrscheinlichkeiten = ergebnis.probabilities ?? {};
+      const wahrscheinlichkeiten = Object.fromEntries(
+        Object.entries(ergebnis.probabilities ?? {}).map(([k, p]) => [nachInnen[k] ?? k, p]),
+      );
+      const wahl = nachInnen[ergebnis.choice] ?? ergebnis.choice;
       const pHarmlos = wahrscheinlichkeiten.harmlos ?? 0;
 
       return {
-        blockiert: ergebnis.choice !== 'harmlos',
-        kategorie: ergebnis.choice === 'harmlos' ? null : ergebnis.choice,
+        blockiert: wahl !== 'harmlos',
+        kategorie: wahl === 'harmlos' ? null : wahl,
         // Die Zahl, die der generativen Bauweise fehlt: wie sicher ist sich das Modell?
         pBlock: 1 - pHarmlos,
         wahrscheinlichkeiten,
